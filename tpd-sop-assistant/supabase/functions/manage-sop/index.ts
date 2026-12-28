@@ -8,6 +8,7 @@ Deno.serve(async (req) => {
   try {
     requireCode(req,true);
     const body = await req.json();
+    if (body.action === 'verify-owner') return reply({ok:true});
     if (body.action === 'signed-upload') {
       if (!['part1','part2'].includes(body.part) || typeof body.filename !== 'string' || !body.filename.toLowerCase().endsWith('.pdf')) return reply({error:'Choose Part 1 or Part 2 and a PDF file.'},400);
       const safeName=body.filename.replace(/[^a-zA-Z0-9._-]/g,'_').slice(-100);

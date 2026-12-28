@@ -1,6 +1,6 @@
 # Foodhub TPD SOP Assistant
 
-A GitHub Pages frontend with Supabase Edge Functions, a private PDF bucket, versioned SOP records, and vector search. The repository intentionally contains no SOP PDF or extracted SOP text. Upload the approved PDFs from the owner panel after setup.
+A Vercel-hosted PWA and matching Tampermonkey widget backed by Supabase Edge Functions, a private PDF bucket, versioned SOP records, and vector search. The repository intentionally contains no SOP PDF or extracted SOP text. Upload approved PDFs from the owner tools after setup.
 
 ## Included
 
@@ -9,7 +9,8 @@ A GitHub Pages frontend with Supabase Edge Functions, a private PDF bucket, vers
 - Private PDF storage. Edge Functions create short lived PDF links after checking the team code.
 - Page level extraction, vector search, answer steps, and citations to Part, version, section, and PDF page.
 - Draft then publish updates. Publishing archives the prior version for that part.
-- A Tampermonkey widget with the same question and handbook views.
+- A Tampermonkey widget using the same Supabase project, published SOP versions, access code, and Q&A service.
+- Touch2Success branding and installable PWA assets for desktop and mobile.
 
 ## Supabase setup
 
@@ -40,29 +41,33 @@ A GitHub Pages frontend with Supabase Edge Functions, a private PDF bucket, vers
 
 5. In Supabase Auth settings, user sign-in is not used by this app. The browser only uses the project URL and publishable key. The project's browser config is already in `.env.example`.
 
-## Frontend and GitHub Pages
+## Frontend and Vercel
 
-1. Copy `.env.example` to `.env` for local preview and fill in the project URL and publishable key.
-2. Run `npm install`, then `npm run dev`.
-3. Create a **private** GitHub repository and push this directory. The workflow in `.github/workflows/pages.yml` builds and publishes on pushes to `main`.
-4. Add repository Actions variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`, then enable GitHub Pages with **GitHub Actions** as the source.
+1. The project URL and publishable key are public browser configuration and have safe defaults in `src/main.js`. Vercel environment variables can override them for another Supabase project.
+2. Run `npm install`, then `npm run dev` for a local preview.
+3. Connect the GitHub repository to Vercel with `tpd-sop-assistant` as the Root Directory. Vercel builds on pushes to `main` and serves the PWA over HTTPS.
+4. The web app and userscript point to the same Supabase project; SOP publications are immediately shared across both.
 
 Only the publishable key belongs in the frontend build; access codes and the service role key stay in Supabase Edge Function secrets. The SOP PDFs in `data/` are ignored by `.gitignore` and must not be force-added to Git.
 
 ## Uploading an SOP update
 
-Open the deployed site, enter the team code, and use **Update the knowledge base**. Enter the document part, new version, effective date, and approved PDF. The browser extracts page text, the owner code authorizes a signed private upload, and Supabase indexes the text as a draft. Review the first pages and then choose **Publish**. That publication becomes active for answers and moves the prior version to archived status.
+Open the deployed site, enter the team code, then use **Owner** in the footer and enter the owner code to reveal document control. Enter the document part, new version, effective date, and approved PDF. The browser extracts page text, the owner code authorizes a signed private upload, and Supabase indexes the text as a draft. Review the extracted preview and choose **Publish**. That publication becomes active for answers and moves the prior version to archived status.
 
 For the initial setup, upload and publish Part 1 and Part 2 from the provided PDFs. For later updates, upload only the changed part.
 
 ## Tampermonkey widget
 
-Edit the two constants near the top of `tampermonkey/tpd-sop-widget.user.js`:
+Install `tampermonkey/tpd-sop-widget.user.js` in Tampermonkey. Its project URL and publishable key match the web app:
 
 - `SUPABASE_URL`
 - `SUPABASE_PUBLISHABLE_KEY`
 
-Replace the `@connect YOUR_PROJECT_REF.supabase.co` metadata line with your actual project host, then install the script in Tampermonkey. The widget asks once for the team code, stores it in Tampermonkey extension storage, and can be opened from any page. The access code is not embedded in the userscript.
+The widget asks once for the team code, stores it in Tampermonkey extension storage, and can be opened from any page. The access code is not embedded in the userscript. It uses the same live SOP and answers as the website.
+
+## Improvement loop
+
+Question wording already uses semantic vector search, so the assistant can match everyday wording to relevant SOP passages. It does not train itself or change official answers from chat history. A future learning loop should collect anonymous helpful/not-helpful feedback, surface recurring misses to the owner, and let the owner correct the approved SOP or publish reviewed FAQs. Only owner-reviewed material should become answer sources.
 
 ## Service and data notes
 
