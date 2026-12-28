@@ -9,20 +9,19 @@ Deno.serve(async (req) => {
     requireCode(req,true);
     const body = await req.json();
     if (body.action === 'verify-owner') return reply({ok:true});
-    if (body.action === 'feedback-export') {
-      const { data: rows, error } = await admin.from('sop_feedback')
-        .select('question,answer,summary,best_steps,rating,source_refs,created_at')
-        .order('created_at', { ascending: false }).limit(10000);
-      if (error) throw error;
-      const list = rows ?? [];
-      return reply({
-        helpful_count: list.filter((row: any) => row.rating === 'helpful').length,
-        not_helpful_count: list.filter((row: any) => row.rating === 'not_helpful').length,
-        rows: list.map((row: any) => ({
-          ...row,
-          is_a_thing: Array.isArray(row.source_refs) && row.source_refs.length > 0 ? 'yes' : 'no'
-        }))
-      });
+    if (body.action === 'feedback-export' || body.action === 'feedback-analytics') {
+      const list = await getFilteredFeedback(body);
+      const metrics = feedbackMetrics(list);
+      if (body.action === 'feedback-analytics') {
+        return reply({...metrics, top_problems: topProblems(list), review_queue: list.filter((row: any) => row.review_status !== 'resolved' && (row.feedback_note || row.rating === 'not_helpful')).slice(0,20)});
+      }
+      return reply({...metrics, rows: list.map((row: any) => ({...row, is_a_thing: Array.isArray(row.source_refs) && row.source_refs.length > 0 ? 'yes' : 'no'}))});
+    }
+    if (body.action === 'feedback-review-update') {
+      if (typeof body.id !== 'string' || !['new','search_issue','answer_issue','sop_gap','resolved'].includes(body.review_status)) return reply({error:'A valid review status is required.'},400);
+      const {data,error}=await admin.from('sop_feedback').update({review_status:body.review_status,review_note:typeof body.review_note==='string'?body.review_note.slice(0,1000):'',reviewed_at:new Date().toISOString()}).eq('id',body.id).select('id,review_status,review_note,reviewed_at').single();
+      if(error)throw error;
+      return reply({ok:true,review:data});
     }
     if (body.action === 'signed-upload') {
       if (!['part1','part2'].includes(body.part) || typeof body.filename !== 'string' || !body.filename.toLowerCase().endsWith('.pdf')) return reply({error:'Choose Part 1 or Part 2 and a PDF file.'},400);
@@ -86,3 +85,25 @@ Deno.serve(async (req) => {
     return reply({error:e instanceof Error?e.message:'Upload could not be indexed.'},400);
   }
 });
+
+async function getFilteredFeedback(body: any) {
+  const {data,error}=await admin.from('sop_feedback').select('id,question,answer,summary,best_steps,feedback_note,rating,source_refs,created_at,review_status,review_note,reviewed_at').order('created_at',{ascending:false}).limit(10000);
+  if(error)throw error;
+  const from=typeof body.from==='string'&&body.from?new Date(body.from+'T00:00:00Z'):null;
+  const to=typeof body.to==='string'&&body.to?new Date(body.to+'T23:59:59Z'):null;
+  return (data??[]).filter((row:any)=>{
+    const created=new Date(row.created_at);
+    const parts=Array.isArray(row.source_refs)?row.source_refs.map((source:any)=>source?.part):[];
+    return (!from||created>=from)&&(!to||created<=to)&&(!body.rating||row.rating===body.rating)&&(!body.part||parts.includes(body.part));
+  });
+}
+function feedbackMetrics(rows:any[]) {
+  const helpful_count=rows.filter((row:any)=>row.rating==='helpful').length;
+  const not_helpful_count=rows.filter((row:any)=>row.rating==='not_helpful').length;
+  return {helpful_count,not_helpful_count,total:rows.length};
+}
+function topProblems(rows:any[]) {
+  const counts=new Map<string,number>();
+  for(const row of rows.filter((item:any)=>item.rating==='not_helpful')) counts.set(row.question,(counts.get(row.question)||0)+1);
+  return [...counts.entries()].map(([question,count])=>({question,count})).sort((a,b)=>b.count-a.count).slice(0,10);
+}
