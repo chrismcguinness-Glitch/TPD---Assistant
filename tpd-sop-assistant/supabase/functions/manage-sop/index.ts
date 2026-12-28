@@ -13,7 +13,8 @@ Deno.serve(async (req) => {
       const list = await getFilteredFeedback(body);
       const metrics = feedbackMetrics(list);
       if (body.action === 'feedback-analytics') {
-        return reply({...metrics, top_problems: topProblems(list), review_queue: list.filter((row: any) => row.review_status !== 'resolved' && (row.feedback_note || row.rating === 'not_helpful')).slice(0,20)});
+        const queries = await getFilteredQueries(body);
+        return reply({...metrics, query_count: queries.length, top_topics: topTopics(queries), learning_signals: list.length, last_learning_update: list[0]?.created_at ?? null, top_problems: topProblems(list), review_queue: list.filter((row: any) => row.review_status !== 'resolved' && (row.feedback_note || row.rating === 'not_helpful')).slice(0,20)});
       }
       return reply({...metrics, rows: list.map((row: any) => ({...row, is_a_thing: Array.isArray(row.source_refs) && row.source_refs.length > 0 ? 'yes' : 'no'}))});
     }
@@ -106,4 +107,20 @@ function topProblems(rows:any[]) {
   const counts=new Map<string,number>();
   for(const row of rows.filter((item:any)=>item.rating==='not_helpful')) counts.set(row.question,(counts.get(row.question)||0)+1);
   return [...counts.entries()].map(([question,count])=>({question,count})).sort((a,b)=>b.count-a.count).slice(0,10);
+}
+
+async function getFilteredQueries(body: any) {
+  const {data,error}=await admin.from('sop_query_events').select('question,confidence,created_at').order('created_at',{ascending:false}).limit(10000);
+  if(error)throw error;
+  const from=typeof body.from==='string'&&body.from?new Date(body.from+'T00:00:00Z'):null;
+  const to=typeof body.to==='string'&&body.to?new Date(body.to+'T23:59:59Z'):null;
+  return (data??[]).filter((row:any)=>{const created=new Date(row.created_at);return (!from||created>=from)&&(!to||created<=to)});
+}
+function topTopics(rows:any[]) {
+  const counts=new Map<string,number>();
+  for(const row of rows) {
+    const topic=String(row.question||'').trim().toLowerCase();
+    if(topic)counts.set(topic,(counts.get(topic)||0)+1);
+  }
+  return [...counts.entries()].map(([question,count])=>({question,count})).sort((a,b)=>b.count-a.count).slice(0,8);
 }
