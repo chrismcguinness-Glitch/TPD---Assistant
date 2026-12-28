@@ -20,6 +20,8 @@ Deno.serve(async (req) => {
         rating: body.rating,
         question: body.question.trim(),
         summary: typeof body.summary === 'string' ? body.summary.slice(0,500) : '',
+        answer: typeof body.answer === 'string' ? body.answer.slice(0,12000) : '',
+        best_steps: Array.isArray(body.best_steps) ? body.best_steps.slice(0,8).map((step: any) => String(step).slice(0,500)) : [],
         source_refs: sourceRefs,
       });
       if (error) throw error;
@@ -39,6 +41,7 @@ Deno.serve(async (req) => {
     return reply({
       answer: 'These are the closest matching passages from the published SOP. Follow the cited page for full context.',
       summary: shortSummary(question.trim(), passages[0].content),
+      best_steps: bestSteps(question.trim(), passages),
       steps: passages.map((s: any) => String(s.content)),
       citations,
     });
@@ -71,4 +74,22 @@ function shortSummary(question: string, passage: string) {
   if (summary.length <= 320) return summary;
   const shortened = summary.slice(0, 317).replace(/\s+\S*$/, '');
   return `${shortened}…`;
+}
+
+function bestSteps(question: string, passages: any[]) {
+  const common = new Set(['the','and','for','that','this','with','from','what','when','where','which','should','does','have','how','into','your','are','was','were','will','would','could','about','after','before','then','than','their','there','they','them','you','use']);
+  const terms = question.toLowerCase().split(/[^a-z0-9]+/).filter((term) => term.length > 2 && !common.has(term));
+  const action = /\b(check|confirm|review|record|raise|report|contact|follow|select|open|enter|complete|escalate|verify|ensure|use|ask|tell|make|take|log|update|investigate|refund|wait|send|provide|remove|add|set|choose|capture|notify|submit|approve|decline)\b/i;
+  const candidates = passages.flatMap((source: any) => cleanContentsPageText(String(source.content ?? '')).split(/(?<=[.!?])\s+(?=[A-Z0-9])/))
+    .map((text) => text.trim()).filter((text) => text.length >= 18);
+  const scored = candidates.map((text, index) => ({
+    text, index,
+    score: (action.test(text) ? 3 : 0) + terms.reduce((score, term) => score + (text.toLowerCase().includes(term) ? 1 : 0), 0)
+  })).sort((a, b) => b.score - a.score || a.index - b.index);
+  const selected: string[] = [];
+  for (const item of scored) {
+    if (!selected.some((existing) => existing.toLowerCase() === item.text.toLowerCase())) selected.push(item.text);
+    if (selected.length >= 5) break;
+  }
+  return selected.length ? selected : candidates.slice(0, 3);
 }
