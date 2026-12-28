@@ -24,7 +24,13 @@ export function requireCode(req: Request, owner = false) {
   if (!expected || !equalSecret(received, expected)) throw new Error(owner ? 'Owner code is missing or incorrect.' : 'Team access code is missing or incorrect.');
 }
 
-export const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
+// Supabase injects project secret keys as a JSON object. Keep this
+// credential in Edge Functions; never expose it to browser code.
+const secretKeys = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}');
+const adminKey = secretKeys.default ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+if (!adminKey) throw new Error('The Supabase server key is unavailable to this function.');
+
+export const admin = createClient(Deno.env.get('SUPABASE_URL')!, adminKey, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
@@ -32,10 +38,10 @@ export async function embedding(input: string) {
   const key = Deno.env.get('OPENAI_API_KEY');
   if (!key) throw new Error('OPENAI_API_KEY is not configured for the Edge Functions.');
   const response = await fetch('https://api.openai.com/v1/embeddings', {
-    method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+    method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
     body: JSON.stringify({ model: Deno.env.get('OPENAI_EMBEDDING_MODEL') || 'text-embedding-3-small', input }),
   });
-  if (!response.ok) throw new Error(`Embedding request failed (${response.status}).`);
+  if (!response.ok) throw new Error('Embedding request failed (' + response.status + ').');
   const result = await response.json();
   return result.data[0].embedding as number[];
 }
@@ -44,10 +50,10 @@ export async function embeddings(inputs: string[]) {
   const key = Deno.env.get('OPENAI_API_KEY');
   if (!key) throw new Error('OPENAI_API_KEY is not configured for the Edge Functions.');
   const response = await fetch('https://api.openai.com/v1/embeddings', {
-    method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+    method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
     body: JSON.stringify({ model: Deno.env.get('OPENAI_EMBEDDING_MODEL') || 'text-embedding-3-small', input: inputs }),
   });
-  if (!response.ok) throw new Error(`Embedding request failed (${response.status}).`);
+  if (!response.ok) throw new Error('Embedding request failed (' + response.status + ').');
   const result = await response.json();
   return (result.data as Array<{index:number,embedding:number[]}>).sort((a,b)=>a.index-b.index).map(x=>x.embedding);
 }
