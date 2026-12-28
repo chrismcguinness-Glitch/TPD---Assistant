@@ -62,8 +62,8 @@ async function embeddingError(response: Response) {
   let info: any = {};
   try { info = (await response.json()).error ?? {}; } catch {}
   const code = String(info.code ?? info.type ?? 'unknown');
-  if (code === 'insufficient_quota' || code === 'billing_hard_limit_reached') {
-    return new Error('OpenAI API has no available quota (insufficient_quota). Enable API billing or raise the project budget, then retry.');
+  if (['insufficient_quota','billing_hard_limit_reached','organization_usage_limit_exceeded','organization_spend_limit_exceeded','project_spend_limit_exceeded','credit_balance_exhausted','api_key_spend_limit_exceeded'].includes(code)) {
+    return new Error(`OpenAI API blocked this request (${code}). Check the API billing balance and the organization, project, and API-key spend limits before retrying.`);
   }
   if (code === 'rate_limit_exceeded') {
     return new Error('OpenAI API rate limit reached. Wait a minute and retry.');
