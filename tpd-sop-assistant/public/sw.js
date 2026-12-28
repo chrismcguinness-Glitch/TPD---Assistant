@@ -1,5 +1,5 @@
-const CACHE = 't2s-tpd-shell-v3';
-const SHELL = ['/', '/manifest.webmanifest?v=3', '/touch2success-wordmark.png', '/favicon.ico?v=3', '/icons/icon-32.png?v=3', '/icons/icon-180.png?v=3', '/icons/icon-192.png?v=3', '/icons/icon-512.png?v=3'];
+const CACHE = 't2s-tpd-shell-v4';
+const SHELL = ['/', '/manifest.webmanifest?v=3', '/touch2success-wordmark.png', '/icons/touch2success-app-icon.svg?v=3'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)));
   self.skipWaiting();
