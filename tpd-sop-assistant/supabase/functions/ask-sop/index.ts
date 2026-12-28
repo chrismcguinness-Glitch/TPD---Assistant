@@ -31,12 +31,19 @@ Deno.serve(async (req) => {
     }
     const { question } = body;
     if (typeof question !== 'string' || question.trim().length < 3 || question.length > 1200) return reply({ error: 'Enter a question between 3 and 1,200 characters.' }, 400);
-    const { data: sources, error } = await admin.rpc('search_sop_chunks', { query_text: question.trim(), match_count: 5 });
+    const { data: sources, error } = await admin.rpc('search_sop_chunks', { query_text: question.trim(), match_count: 10 });
     if (error) throw error;
+    const { data: signals } = await admin.from('sop_feedback')
+      .select('question,rating,source_refs,review_status')
+      .order('created_at', { ascending: false }).limit(2000);
+    const learned = learnFromFeedback(question.trim(), signals ?? []);
     const passages = (sources ?? []).map((s: any) => ({
       ...s,
       content: cleanContentsPageText(String(s.content ?? '')),
-    })).filter((s: any) => s.content.length > 30);
+      learned_score: adaptiveScore(s, question.trim(), learned),
+    })).filter((s: any) => s.content.length > 30)
+      .sort((a: any, b: any) => (Number(b.rank ?? 0) + b.learned_score) - (Number(a.rank ?? 0) + a.learned_score))
+      .slice(0, 5);
     if (!passages.length) return reply({ answer: 'I could not find a matching passage in the published TPD SOPs. Try a shorter phrase or a key term from the process, or contact the process owner.', summary: '', best_steps: [], steps: [], citations: [], confidence: 'low', confidence_label: 'No exact match' });
 
     const citations = passages.map((s: any) => ({ part: s.part, version: s.version, page: s.page_number, section: s.section_title, document_id: s.document_id, published_at: s.published_at }));
@@ -51,6 +58,8 @@ Deno.serve(async (req) => {
       citations,
       confidence,
       confidence_label,
+      learning_applied: learned.applied,
+      learning_mode: 'local feedback-weighted ranking',
     });
   } catch (e) { return reply({ error: e instanceof Error ? e.message : 'Request failed.' }, 400); }
 });
@@ -99,4 +108,44 @@ function bestSteps(question: string, passages: any[]) {
     if (selected.length >= 5) break;
   }
   return selected.length ? selected : candidates.slice(0, 3);
+}
+
+function tokenize(value: string) {
+  return new Set(value.toLowerCase().split(/[^a-z0-9]+/).filter((term) => term.length > 2));
+}
+function overlap(left: Set<string>, right: Set<string>) {
+  if (!left.size || !right.size) return 0;
+  let matches = 0;
+  for (const term of left) if (right.has(term)) matches++;
+  return matches / Math.max(left.size, right.size);
+}
+function learnFromFeedback(question: string, signals: any[]) {
+  const questionTokens = tokenize(question);
+  const sourceWeights = new Map<string, number>();
+  const questionWeights = new Map<string, number>();
+  let applied = 0;
+  for (const signal of signals) {
+    const base = signal.rating === 'helpful' ? 0.16 : -0.22;
+    const reviewAdjustment = signal.review_status === 'search_issue' ? -0.08 : signal.review_status === 'answer_issue' ? -0.12 : signal.review_status === 'sop_gap' ? -0.16 : 0;
+    const similarity = overlap(questionTokens, tokenize(String(signal.question ?? '')));
+    if (similarity < 0.15) continue;
+    applied++;
+    const weight = (base + reviewAdjustment) * (0.5 + similarity);
+    for (const source of Array.isArray(signal.source_refs) ? signal.source_refs : []) {
+      const key = [source?.part, source?.page, source?.section].join('|');
+      sourceWeights.set(key, (sourceWeights.get(key) ?? 0) + weight);
+    }
+    for (const term of tokenize(String(signal.question ?? ''))) {
+      questionWeights.set(term, (questionWeights.get(term) ?? 0) + weight * 0.25);
+    }
+  }
+  return { sourceWeights, questionWeights, applied };
+}
+function adaptiveScore(source: any, question: string, learned: any) {
+  const key = [source.part, source.page_number, source.section_title].join('|');
+  const sourceWeight = learned.sourceWeights.get(key) ?? 0;
+  const passageTokens = tokenize([source.section_title, source.content].join(' '));
+  let termWeight = 0;
+  for (const term of tokenize(question)) termWeight += (learned.questionWeights.get(term) ?? 0);
+  return sourceWeight + termWeight * overlap(tokenize(question), passageTokens);
 }
