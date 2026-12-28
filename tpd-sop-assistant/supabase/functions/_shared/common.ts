@@ -41,7 +41,7 @@ export async function embedding(input: string) {
     method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ model: Deno.env.get('OPENAI_EMBEDDING_MODEL') || 'text-embedding-3-small', input }),
   });
-  if (!response.ok) throw new Error(`Embedding request failed (${response.status}).`);
+  if (!response.ok) throw await embeddingError(response);
   const result = await response.json();
   return result.data[0].embedding as number[];
 }
@@ -53,7 +53,24 @@ export async function embeddings(inputs: string[]) {
     method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ model: Deno.env.get('OPENAI_EMBEDDING_MODEL') || 'text-embedding-3-small', input: inputs }),
   });
-  if (!response.ok) throw new Error(`Embedding request failed (${response.status}).`);
+  if (!response.ok) throw await embeddingError(response);
   const result = await response.json();
   return (result.data as Array<{index:number,embedding:number[]}>).sort((a,b)=>a.index-b.index).map(x=>x.embedding);
+}
+
+async function embeddingError(response: Response) {
+  let info: any = {};
+  try { info = (await response.json()).error ?? {}; } catch {}
+  const code = String(info.code ?? info.type ?? 'unknown');
+  if (code === 'insufficient_quota' || code === 'billing_hard_limit_reached') {
+    return new Error('OpenAI API has no available quota (insufficient_quota). Enable API billing or raise the project budget, then retry.');
+  }
+  if (code === 'rate_limit_exceeded') {
+    return new Error('OpenAI API rate limit reached. Wait a minute and retry.');
+  }
+  if (response.status === 401) {
+    return new Error('OpenAI rejected the API key. Check that OPENAI_API_KEY is an active API key, then replace the Supabase secret.');
+  }
+  const message = typeof info.message === 'string' ? info.message.slice(0,180) : '';
+  return new Error(`OpenAI embeddings failed (${response.status}; ${code})${message ? `: ${message}` : '.'}`);
 }

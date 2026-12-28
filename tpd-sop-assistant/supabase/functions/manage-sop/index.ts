@@ -57,8 +57,17 @@ Deno.serve(async (req) => {
     }
     return reply({ok:true,document_id:doc.id,part,version,pages:pages.length,chunks:chunks.length,status:'draft',message:'Text extracted and indexed. Review the extracted text, then publish this version when approved.'});
   } catch(e) {
-    if(createdDocumentId) await admin.from('sop_documents').delete().eq('id',createdDocumentId).catch(()=>{});
-    if(storagePath) await admin.storage.from('sop-pdfs').remove([storagePath]).catch(()=>{});
+    if(createdDocumentId) {
+      try {
+        await admin.from('sop_chunks').delete().eq('document_id',createdDocumentId);
+        await admin.from('sop_pages').delete().eq('document_id',createdDocumentId);
+        await admin.from('sop_documents').delete().eq('id',createdDocumentId);
+      } catch(cleanupError) { console.error('Draft cleanup failed:',cleanupError); }
+    }
+    if(storagePath) {
+      try { await admin.storage.from('sop-pdfs').remove([storagePath]); }
+      catch(cleanupError) { console.error('PDF cleanup failed:',cleanupError); }
+    }
     return reply({error:e instanceof Error?e.message:'Upload could not be indexed.'},400);
   }
 });
