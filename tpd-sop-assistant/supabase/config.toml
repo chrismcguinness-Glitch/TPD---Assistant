@@ -1,0 +1,6 @@
+[functions.ask-sop]
+verify_jwt = false
+[functions.sop-reader]
+verify_jwt = false
+[functions.manage-sop]
+verify_jwt = false
