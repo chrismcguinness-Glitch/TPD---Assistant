@@ -44,9 +44,10 @@ Deno.serve(async (req) => {
     })).filter((s: any) => s.content.length > 30)
       .sort((a: any, b: any) => (Number(b.rank ?? 0) + b.learned_score) - (Number(a.rank ?? 0) + a.learned_score))
       .slice(0, 5);
-    if (!passages.length) return reply({ answer: 'I could not find a matching passage in the published TPD SOPs. Try a shorter phrase or a key term from the process, or contact the process owner.', summary: '', best_steps: [], steps: [], citations: [], confidence: 'low', confidence_label: 'No exact match' });
+    if (!passages.length) { await recordQuery(question.trim(), 'low', []); return reply({ answer: 'No exact SOP match found. Try a shorter phrase, a key process term, or browse the related handbook topics. If the process is missing from the SOP, report it to the Admin.', summary: '', best_steps: [], steps: [], citations: [], confidence: 'low', confidence_label: 'No exact match', learning_applied: learned.applied }); }
 
     const citations = passages.map((s: any) => ({ part: s.part, version: s.version, page: s.page_number, section: s.section_title, document_id: s.document_id, published_at: s.published_at }));
+    await recordQuery(question.trim(), confidence, citations);
     const topRank = Number(passages[0].rank ?? 0);
     const confidence = topRank >= 0.22 ? 'high' : topRank >= 0.08 ? 'medium' : 'low';
     const confidence_label = confidence === 'high' ? 'Strong source match' : confidence === 'medium' ? 'Useful source match' : 'Weak source match';
@@ -148,4 +149,16 @@ function adaptiveScore(source: any, question: string, learned: any) {
   let termWeight = 0;
   for (const term of tokenize(question)) termWeight += (learned.questionWeights.get(term) ?? 0);
   return sourceWeight + termWeight * overlap(tokenize(question), passageTokens);
+}
+
+async function recordQuery(question: string, confidence: string, sourceRefs: any[]) {
+  try {
+    await admin.from('sop_query_events').insert({
+      question: question.slice(0, 1200),
+      confidence,
+      source_refs: sourceRefs.slice(0, 10),
+    });
+  } catch (error) {
+    console.error('Query telemetry failed:', error);
+  }
 }
