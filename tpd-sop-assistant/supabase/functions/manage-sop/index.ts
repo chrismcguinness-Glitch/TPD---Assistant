@@ -53,7 +53,9 @@ Deno.serve(async (req) => {
     for(let i=0;i<chunks.length;i+=100){
       const {error}=await admin.from('sop_chunks').insert(chunks.slice(i,i+100));if(error)throw error;
     }
-    return reply({ok:true,document_id:doc.id,part,version,pages:pages.length,chunks:chunks.length,status:'draft',message:'PDF stored in Supabase and its extracted text indexed for free text search. Review the extracted text, then publish this version when approved.'});
+    const {error:publishError}=await admin.rpc('publish_sop_document',{p_document_id:doc.id});
+    if(publishError)throw publishError;
+    return reply({ok:true,document_id:doc.id,part,version,pages:pages.length,chunks:chunks.length,status:'published',message:'PDF and extracted text are saved in Supabase. This SOP is published for the team and remains available after refresh.'});
   } catch(e) {
     if(createdDocumentId) {
       try {
