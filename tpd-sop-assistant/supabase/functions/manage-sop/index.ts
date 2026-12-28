@@ -1,4 +1,4 @@
-import { admin, corsHeaders, embeddings, reply, requireCode } from '../_shared/common.ts';
+import { admin, corsHeaders, reply, requireCode } from '../_shared/common.ts';
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
@@ -50,12 +50,10 @@ Deno.serve(async (req) => {
       flush();
     });
     if(!chunks.length)throw new Error('The PDF text could not be split into searchable passages.');
-    for(let i=0;i<chunks.length;i+=32){
-      const batch=chunks.slice(i,i+32);const vectors=await embeddings(batch.map(x=>x.content));
-      const rows=batch.map((x,j)=>({...x,embedding:vectors[j]}));
-      const {error}=await admin.from('sop_chunks').insert(rows);if(error)throw error;
+    for(let i=0;i<chunks.length;i+=100){
+      const {error}=await admin.from('sop_chunks').insert(chunks.slice(i,i+100));if(error)throw error;
     }
-    return reply({ok:true,document_id:doc.id,part,version,pages:pages.length,chunks:chunks.length,status:'draft',message:'Text extracted and indexed. Review the extracted text, then publish this version when approved.'});
+    return reply({ok:true,document_id:doc.id,part,version,pages:pages.length,chunks:chunks.length,status:'draft',message:'PDF stored in Supabase and its extracted text indexed for free text search. Review the extracted text, then publish this version when approved.'});
   } catch(e) {
     if(createdDocumentId) {
       try {
