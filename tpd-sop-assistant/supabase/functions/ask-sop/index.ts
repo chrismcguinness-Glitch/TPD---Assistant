@@ -9,13 +9,46 @@ Deno.serve(async (req) => {
     if (typeof question !== 'string' || question.trim().length < 3 || question.length > 1200) return reply({ error: 'Enter a question between 3 and 1,200 characters.' }, 400);
     const { data: sources, error } = await admin.rpc('search_sop_chunks', { query_text: question.trim(), match_count: 5 });
     if (error) throw error;
-    if (!sources?.length) return reply({ answer: 'I could not find a matching passage in the published TPD SOPs. Try a shorter phrase or a key term from the process, or contact the process owner.', steps: [], citations: [] });
+    const passages = (sources ?? []).map((s: any) => ({
+      ...s,
+      content: cleanContentsPageText(String(s.content ?? '')),
+    })).filter((s: any) => s.content.length > 30);
+    if (!passages.length) return reply({ answer: 'I could not find a matching passage in the published TPD SOPs. Try a shorter phrase or a key term from the process, or contact the process owner.', summary: '', steps: [], citations: [] });
 
-    const citations = sources.map((s: any) => ({ part: s.part, version: s.version, page: s.page_number, section: s.section_title, document_id: s.document_id }));
+    const citations = passages.map((s: any) => ({ part: s.part, version: s.version, page: s.page_number, section: s.section_title, document_id: s.document_id }));
     return reply({
       answer: 'These are the closest matching passages from the published SOP. Follow the cited page for full context.',
-      steps: sources.map((s: any) => String(s.content)),
+      summary: shortSummary(question.trim(), passages[0].content),
+      steps: passages.map((s: any) => String(s.content)),
       citations,
     });
   } catch (e) { return reply({ error: e instanceof Error ? e.message : 'Request failed.' }, 400); }
 });
+
+function cleanContentsPageText(value: string) {
+  return value
+    .replace(/(?:^|\s)\d{1,2}(?:\.\d{1,2})?\.?\s+[A-Z][^.\n]{2,100}?\s*\.{3,}\s*\d{1,3}(?=\s|$)/g, ' ')
+    .replace(/\.{3,}/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function shortSummary(question: string, passage: string) {
+  const sentences = passage
+    .split(/(?<=[.!?])\s+(?=[A-Z])/)
+    .map((part) => part.trim())
+    .filter((part) => part.length >= 24);
+  if (!sentences.length) return passage.slice(0, 260).trim();
+  const common = new Set(['the','and','for','that','this','with','from','what','when','where','which','should','does','have','how','into','your','are','was','were','will','would','could','about','after','before','then','than','their','there','they','them','you','use']);
+  const terms = question.toLowerCase().split(/[^a-z0-9]+/).filter((term) => term.length > 2 && !common.has(term));
+  const scored = sentences.map((text, index) => ({
+    text,
+    index,
+    score: terms.reduce((score, term) => score + (text.toLowerCase().includes(term) ? 1 : 0), 0),
+  }));
+  const selected = scored.filter((item) => item.score > 0).sort((a, b) => b.score - a.score || a.index - b.index).slice(0, 2).sort((a, b) => a.index - b.index);
+  const summary = (selected.length ? selected : scored.slice(0, 2)).map((item) => item.text).join(' ');
+  if (summary.length <= 320) return summary;
+  const shortened = summary.slice(0, 317).replace(/\s+\S*$/, '');
+  return `${shortened}…`;
+}
