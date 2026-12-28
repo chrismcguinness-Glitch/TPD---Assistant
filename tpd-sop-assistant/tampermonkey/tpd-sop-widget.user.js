@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         Touch2Success TPD SOP Assistant
 // @namespace    foodhub-ops/tpd-sop
-// @version      1.0.0
+// @version      1.1.0
 // @description  Floating SOP Q&A and handbook reader on internal team pages.
-// @icon         https://raw.githubusercontent.com/chrismcguinness-Glitch/TPD---Assistant/main/tpd-sop-assistant/public/icons/icon-180.png
+// @icon         https://raw.githubusercontent.com/chrismcguinness-Glitch/TPD---Assistant/main/tpd-sop-assistant/public/icons/touch2success-app-icon.svg
 // @updateURL    https://raw.githubusercontent.com/chrismcguinness-Glitch/TPD---Assistant/main/tpd-sop-assistant/tampermonkey/tpd-sop-widget.user.js
 // @downloadURL  https://raw.githubusercontent.com/chrismcguinness-Glitch/TPD---Assistant/main/tpd-sop-assistant/tampermonkey/tpd-sop-widget.user.js
 // @match        http://*/*
