@@ -49,3 +49,8 @@ The app does not learn from chat history or change approved guidance automatical
 - Search uses PostgreSQL `tsvector`, `websearch_to_tsquery`, and a GIN index. No OpenAI key, paid embedding, or paid answer-generation service is needed.
 - The shared access code does not identify individual staff or provide per-person audit trails.
 - Keep the GitHub repository private. SOP PDFs must not be committed to the repository.
+
+
+## Feedback and read aloud
+
+Team ratings are stored in the private `public.sop_feedback` table with the question, short summary, cited pages, and timestamp. No staff identity is collected. Owners can review the records in Supabase Studio; the table is not exposed to team clients. Read aloud uses the browser built-in speech feature and has separate Speak, Pause/Resume, and Stop controls for the summary and passage.
