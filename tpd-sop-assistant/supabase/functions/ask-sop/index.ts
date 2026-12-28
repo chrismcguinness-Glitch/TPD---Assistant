@@ -5,7 +5,27 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return reply({ error: 'POST required.' }, 405);
   try {
     requireCode(req);
-    const { question } = await req.json();
+    const body = await req.json();
+    if (body.action === 'feedback') {
+      if (typeof body.question !== 'string' || body.question.trim().length < 3 || body.question.length > 1200) return reply({ error: 'The question for this feedback is missing or too long.' }, 400);
+      if (!['helpful','not_helpful'].includes(body.rating)) return reply({ error: 'Choose helpful or not helpful.' }, 400);
+      const sourceRefs = Array.isArray(body.citations) ? body.citations.slice(0,10).map((source: any) => ({
+        document_id: typeof source?.document_id === 'string' ? source.document_id.slice(0,80) : null,
+        part: typeof source?.part === 'string' ? source.part.slice(0,20) : null,
+        version: typeof source?.version === 'string' ? source.version.slice(0,30) : null,
+        page: Number.isInteger(source?.page) ? source.page : null,
+        section: typeof source?.section === 'string' ? source.section.slice(0,160) : null,
+      })) : [];
+      const { error } = await admin.from('sop_feedback').insert({
+        rating: body.rating,
+        question: body.question.trim(),
+        summary: typeof body.summary === 'string' ? body.summary.slice(0,500) : '',
+        source_refs: sourceRefs,
+      });
+      if (error) throw error;
+      return reply({ ok: true });
+    }
+    const { question } = body;
     if (typeof question !== 'string' || question.trim().length < 3 || question.length > 1200) return reply({ error: 'Enter a question between 3 and 1,200 characters.' }, 400);
     const { data: sources, error } = await admin.rpc('search_sop_chunks', { query_text: question.trim(), match_count: 5 });
     if (error) throw error;
