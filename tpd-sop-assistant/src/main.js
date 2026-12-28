@@ -87,7 +87,7 @@ $('#ask-form').onsubmit=async e=>{
     const answer=$('#answer');
     const confidenceLabel=a.confidence_label||'Low confidence';
     const confidenceClass=(a.confidence||'low').toLowerCase();
-    answer.querySelector('.feedback-row').insertAdjacentHTML('afterbegin',`<span class="confidence confidence-${confidenceClass}">Match confidence: ${esc(confidenceLabel)} <small>· source match, not a correctness guarantee</small></span>`);
+    answer.querySelector('.feedback-row').insertAdjacentHTML('afterbegin',`<span class="confidence confidence-${confidenceClass}">Match confidence: ${esc(confidenceLabel)} <small>· source match, not a correctness guarantee${a.learning_applied?` · adapted from ${a.learning_applied} prior feedback signal${a.learning_applied===1?'':'s'}`:''}</small></span>`);
     const sourceSection=answer.querySelector('.passage-section');
     if(sourceSection){
       sourceSection.classList.add('source-collapsed');
