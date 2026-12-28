@@ -20,9 +20,11 @@ Deno.serve(async (req) => {
         rating: body.rating,
         question: body.question.trim(),
         summary: typeof body.summary === 'string' ? body.summary.slice(0,500) : '',
+        feedback_note: typeof body.feedback_note === 'string' ? body.feedback_note.slice(0,1000) : '',
         answer: typeof body.answer === 'string' ? body.answer.slice(0,12000) : '',
         best_steps: Array.isArray(body.best_steps) ? body.best_steps.slice(0,8).map((step: any) => String(step).slice(0,500)) : [],
         source_refs: sourceRefs,
+        review_status: body.feedback_note ? 'new' : 'new',
       });
       if (error) throw error;
       return reply({ ok: true });
@@ -35,15 +37,20 @@ Deno.serve(async (req) => {
       ...s,
       content: cleanContentsPageText(String(s.content ?? '')),
     })).filter((s: any) => s.content.length > 30);
-    if (!passages.length) return reply({ answer: 'I could not find a matching passage in the published TPD SOPs. Try a shorter phrase or a key term from the process, or contact the process owner.', summary: '', steps: [], citations: [] });
+    if (!passages.length) return reply({ answer: 'I could not find a matching passage in the published TPD SOPs. Try a shorter phrase or a key term from the process, or contact the process owner.', summary: '', best_steps: [], steps: [], citations: [], confidence: 'low', confidence_label: 'No exact match' });
 
-    const citations = passages.map((s: any) => ({ part: s.part, version: s.version, page: s.page_number, section: s.section_title, document_id: s.document_id }));
+    const citations = passages.map((s: any) => ({ part: s.part, version: s.version, page: s.page_number, section: s.section_title, document_id: s.document_id, published_at: s.published_at }));
+    const topRank = Number(passages[0].rank ?? 0);
+    const confidence = topRank >= 0.22 ? 'high' : topRank >= 0.08 ? 'medium' : 'low';
+    const confidence_label = confidence === 'high' ? 'Strong source match' : confidence === 'medium' ? 'Useful source match' : 'Weak source match';
     return reply({
       answer: 'These are the closest matching passages from the published SOP. Follow the cited page for full context.',
       summary: shortSummary(question.trim(), passages[0].content),
       best_steps: bestSteps(question.trim(), passages),
       steps: passages.map((s: any) => String(s.content)),
       citations,
+      confidence,
+      confidence_label,
     });
   } catch (e) { return reply({ error: e instanceof Error ? e.message : 'Request failed.' }, 400); }
 });
