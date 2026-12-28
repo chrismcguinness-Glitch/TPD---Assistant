@@ -31,7 +31,7 @@ The project URL and publishable key are public browser configuration and already
 
 ## Uploading an SOP
 
-Open the deployed site, enter the team code, then choose **Owner** in the footer and enter the owner code. Select the SOP part, version, effective date, and approved PDF. The browser extracts selectable text from each page, then uploads the original PDF to private Supabase Storage and sends the extracted text to Supabase for indexing. Review the draft preview and choose **Publish** to make it available to the team.
+Open the deployed site, enter the team code, then choose **Owner** in the footer and enter the owner code. Select the SOP part, version, effective date, and approved PDF. The browser extracts selectable text from each page, then uploads the original PDF to private Supabase Storage and sends the extracted text to Supabase. After indexing finishes, the backend publishes it automatically, archives the prior version, and the handbook reloads from Supabase on refresh.
 
 PDFs must be 25 MB or smaller and contain selectable text. A scanned PDF made of page images needs OCR before upload. Search uses matching words and phrases from the SOP; it returns source passages with page references instead of generated paraphrases.
 
