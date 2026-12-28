@@ -53,3 +53,11 @@ main{max-width:1240px;padding-left:36px;padding-right:36px}
 .metric-grid{grid-template-columns:repeat(6,1fr)}
 @keyframes loading-pulse{0%{box-shadow:0 0 0 0 #61bd5566}70%{box-shadow:0 0 0 9px #61bd5500}100%{box-shadow:0 0 0 0 #61bd5500}}
 @media(max-width:900px){.topnav{gap:12px;margin-right:12px}.metric-grid{grid-template-columns:repeat(3,1fr)}}@media(max-width:620px){.topnav{display:none}.metric-grid{grid-template-columns:repeat(2,1fr)}}
+
+/* Separate app views and make navigation feel like a product shell. */
+.view{min-height:calc(100vh - 150px)}.view-in{animation:view-in .45s ease both}@keyframes view-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.topnav button{position:relative;padding:8px 0}.topnav button.active{color:#173f4b}.topnav button.active::after{content:'';position:absolute;left:0;right:0;bottom:1px;height:2px;border-radius:2px;background:#61bd55}
+#browse-view .manual{margin-top:0;padding-top:18px}.manual .sectionhead{padding-bottom:16px;border-bottom:1px solid #dbe7e1}.manual .sectionhead h2{font-size:28px}
+#admin-view{max-width:1100px;margin:0 auto}.admin{margin-top:18px}
+.topic-chart{margin-top:18px;padding:15px 16px;border:1px solid #dbe7e1;border-radius:10px;background:linear-gradient(135deg,#f7fbff,#eef8f2)}.topic-chart h3{margin:0 0 12px;font-size:12px;color:#286878}.chart-bars{display:grid;gap:9px}.chart-row{display:grid;grid-template-columns:minmax(120px,1fr) minmax(110px,1.5fr) 20px;gap:8px;align-items:center;font-size:10px;color:#6b7471}.chart-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chart-row b{color:#286878;text-align:right}.bar{height:8px;border-radius:99px;background:#dfeee8;overflow:hidden}.bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#286878,#61bd55);animation:bar-in .7s ease both}@keyframes bar-in{from{width:0!important}to{width:var(--bar-width)}}
+@media(prefers-reduced-motion:reduce){.view-in{animation:none}.bar i{animation:none}}
