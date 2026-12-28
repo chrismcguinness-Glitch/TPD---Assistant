@@ -9,6 +9,21 @@ Deno.serve(async (req) => {
     requireCode(req,true);
     const body = await req.json();
     if (body.action === 'verify-owner') return reply({ok:true});
+    if (body.action === 'feedback-export') {
+      const { data: rows, error } = await admin.from('sop_feedback')
+        .select('question,answer,summary,best_steps,rating,source_refs,created_at')
+        .order('created_at', { ascending: false }).limit(10000);
+      if (error) throw error;
+      const list = rows ?? [];
+      return reply({
+        helpful_count: list.filter((row: any) => row.rating === 'helpful').length,
+        not_helpful_count: list.filter((row: any) => row.rating === 'not_helpful').length,
+        rows: list.map((row: any) => ({
+          ...row,
+          is_a_thing: Array.isArray(row.source_refs) && row.source_refs.length > 0 ? 'yes' : 'no'
+        }))
+      });
+    }
     if (body.action === 'signed-upload') {
       if (!['part1','part2'].includes(body.part) || typeof body.filename !== 'string' || !body.filename.toLowerCase().endsWith('.pdf')) return reply({error:'Choose Part 1 or Part 2 and a PDF file.'},400);
       const safeName=body.filename.replace(/[^a-zA-Z0-9._-]/g,'_').slice(-100);
