@@ -78,3 +78,24 @@ main{max-width:1240px;padding-left:36px;padding-right:36px}
 
 /* Install affordance, admin access state, and stable one-line hero typing. */
 .install-app{border:1px solid #b9dcc7!important;border-radius:999px!important;padding:7px 11px!important;background:#eff9f1!important;color:#286878!important}.install-app:hover{background:#e1f3e5!important}.admin-gate{margin-top:18px;padding:34px 36px;background:linear-gradient(145deg,#fff8f4,#fffdf9);border:1px solid #ecd2c4;box-shadow:0 14px 34px rgba(142,73,53,.08)}.admin-gate h2{margin:9px 0;font-size:26px;color:#83432c}.admin-gate button{margin-top:8px;background:#286878;color:#fff;border:0;border-radius:7px;padding:11px 15px;font-weight:700}.gate-status{margin:14px 0 0;color:#a34d36;font-size:12px}.hero h1 span,.hero h1 em{display:inline-block;white-space:nowrap}.hero h1 span{min-width:14ch}.hero h1 em{min-width:22ch}@media(max-width:760px){.hero h1 span{min-width:11ch}.hero h1 em{min-width:17ch}}
+/* Responsive hero repair: fit the headline, keep the how-it-works card stationary. */
+.hero{grid-template-columns:minmax(0,1fr) minmax(300px,.82fr);gap:clamp(24px,3vw,38px)}
+.hero-copy{min-width:0;min-height:0}
+.hero h1{font-size:clamp(38px,4.15vw,58px);line-height:1.06;min-height:0}
+.hero h1 span,.hero h1 em{min-width:0;max-width:100%;white-space:normal;overflow-wrap:normal}
+.hero-visual{min-width:0}
+.flow-track{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr)}
+.flow-track span,.hero-visual .flow-track span{min-width:0;padding:6px 4px;text-align:center;white-space:normal;animation:none!important;transform:none!important}
+.flow-pulse{animation:none!important}
+@media(max-width:1050px){.hero{grid-template-columns:minmax(0,1fr);gap:22px}.hero-visual{width:100%}}
+@media(max-width:760px){
+  .top{height:auto;min-height:72px;padding:9px 16px;display:flex;flex-wrap:wrap;gap:7px 12px}
+  .brand{gap:8px;min-width:0}.brand img{width:clamp(138px,38vw,185px)}
+  .topright{gap:10px}.topnav{order:3;display:flex;width:100%;justify-content:space-between;gap:12px;margin:0;padding-top:7px;border-top:1px solid #e4e8e5}
+  main{padding-top:34px}.hero{padding:25px 20px;margin-bottom:22px}
+  .hero h1{font-size:clamp(32px,8.6vw,42px);line-height:1.08;letter-spacing:-.045em}
+  .hero h1 span,.hero h1 em{display:block;min-width:0;white-space:normal}
+  .hero-copy{min-height:0}.hero-visual{padding:17px;min-height:132px}
+  .flow-track{gap:5px;margin-top:20px}.flow-track span{font-size:clamp(7px,2vw,9px);min-height:38px;letter-spacing:.025em}.flow-track i{font-size:16px}
+}
+@media(max-width:420px){.top{padding-left:12px;padding-right:12px}.brand-context{display:none}.topright{gap:6px}.topright .textbtn{font-size:11px}.hero{padding:22px 16px}.hero h1{font-size:clamp(30px,8.5vw,36px)}.hero-visual{padding:13px}.flow-track{gap:4px}.flow-track span{font-size:7px}}
