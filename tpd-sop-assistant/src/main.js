@@ -63,24 +63,32 @@ function reviewFilterQuery(){return Object.entries(feedbackFilters()).filter(([,
 async function loadAnalytics(){
   const box=$('#feedback-analytics');box.innerHTML='<p class="sub">Loading feedback analytics…</p>';
   try{
-    const data=await invoke('manage-sop',{action:'feedback-analytics',...feedbackFilters()},true);
-    const rate=data.total?Math.round((data.helpful_count/data.total)*100):0;
-    box.innerHTML='<div class="metric-grid"><div><strong>'+data.query_count+'</strong><span>Questions asked</span></div><div><strong>'+data.total+'</strong><span>Feedback responses</span></div><div><strong>'+data.helpful_count+'</strong><span>Helpful</span></div><div><strong>'+data.not_helpful_count+'</strong><span>Not helpful</span></div><div><strong>'+rate+'%</strong><span>Helpful rate</span></div><div><strong>'+data.learning_signals+'</strong><span>Learning signals</span></div></div><h3>Most searched topics</h3><div class="problem-list">'+(data.top_topics||[]).map(row=>'<div class="problem-row"><span>'+esc(row.question)+'</span><b>'+row.count+' searches</b></div>').join('')||'<p class="sub">No questions recorded yet.</p>'+'</div><h3>Most problematic questions</h3><div class="problem-list">'+(data.top_problems||[]).map(row=>'<div class="problem-row"><span>'+esc(row.question)+'</span><b>'+row.count+' not helpful</b></div>').join('')||'<p class="sub">No not-helpful questions in this filter.</p>'+'</div><h3>Admin review queue</h3><div class="review-list">'+(data.review_queue||[]).map(row=>'<div class="review-row"><div><b>'+esc(row.question)+'</b><small>'+esc(row.feedback_note||'No note supplied')+'</small></div><select data-review-status="'+row.id+'"><option value="new" '+(row.review_status==='new'?'selected':'')+'>New</option><option value="search_issue" '+(row.review_status==='search_issue'?'selected':'')+'>Search issue</option><option value="answer_issue" '+(row.review_status==='answer_issue'?'selected':'')+'>Answer issue</option><option value="sop_gap" '+(row.review_status==='sop_gap'?'selected':'')+'>SOP gap</option><option value="resolved" '+(row.review_status==='resolved'?'selected':'')+'>Resolved</option></select><button type="button" class="textbtn" data-save-review="'+row.id+'">Save</button></div>').join('')||'<p class="sub">No reports waiting for review.</p>'+'</div>';
-    const chart=document.createElement('div');chart.className='topic-chart';chart.innerHTML='<h3>Search activity pulse</h3><div class="chart-bars">'+(data.top_topics||[]).slice(0,6).map((row,index)=>'<div class="chart-row"><span>'+esc(row.question)+'</span><div class="bar"><i style="width:'+Math.max(12,Math.round((row.count/Math.max(1,(data.top_topics||[])[0]?.count||1))*100))+'%"></i></div><b>'+row.count+'</b></div>').join('')+'</div>';box.querySelector('.metric-grid')?.after(chart);
-    box.querySelectorAll('[data-save-review]').forEach(button=>button.onclick=async()=>{const id=button.dataset.saveReview;const status=box.querySelector('[data-review-status="'+id+'"]').value;button.textContent='Saving…';await invoke('manage-sop',{action:'feedback-review-update',id,review_status:status},true);button.textContent='Saved'});
-  }catch(err){box.innerHTML='<p class="error">Could not load analytics: '+esc(err.message)+'</p>'}
+    const data=await invoke('ask-sop',{action:'feedback-export',...feedbackFilters()},true);
+    const counts=data.counts||{total:0,helpful:0,not_helpful:0};
+    const rate=counts.total?Math.round((counts.helpful/counts.total)*100):0;
+    box.innerHTML='<div class="metric-grid"><div><strong>'+counts.total+'</strong><span>Feedback responses</span></div><div><strong>'+counts.helpful+'</strong><span>Helpful</span></div><div><strong>'+counts.not_helpful+'</strong><span>Not helpful</span></div><div><strong>'+rate+'%</strong><span>Helpful rate</span></div></div><p class="sub">Each rating includes the question, answer, summary, best steps, matching SOP passages, and cited pages in the CSV download.</p>';
+  }catch(err){box.innerHTML='<p class="error">Could not load feedback totals: '+esc(err.message)+'</p>'}
 }
-$('#refresh-analytics').onclick=loadAnalytics;
+
 $('#export-feedback').onclick=async()=>{
   const status=$('#export-status');status.textContent='Preparing filtered feedback export…';
   try{
-    const data=await invoke('manage-sop',{action:'feedback-export',...feedbackFilters()},true);const rows=data.rows||[];
-    const headers=['helpful_count','not_helpful_count','total_responses','question','answer_given','short_summary','feedback_rating','feedback_note','is_a_thing','source_pages','created_at'];
-    const total=(data.helpful_count||0)+(data.not_helpful_count||0);
-    const csv=[headers.join(','),...(rows.length?rows:[{}]).map(row=>[data.helpful_count||0,data.not_helpful_count||0,total,row.question||'',row.answer||'',row.summary||'',row.rating||'',row.feedback_note||'',row.is_a_thing||'no',(row.source_refs||[]).map(source=>(source.part||'')+' page '+(source.page||'')).join('; '),row.created_at||''].map(csvCell).join(','))].join('\n');
-    const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download='tpd-sop-feedback-'+new Date().toISOString().slice(0,10)+'.csv';link.click();URL.revokeObjectURL(link.href);status.textContent='Downloaded '+rows.length+' filtered responses.';
+    const data=await invoke('ask-sop',{action:'feedback-export',...feedbackFilters()},true);
+    const counts=data.counts||{total:0,helpful:0,not_helpful:0};
+    const rows=data.rows||[];
+    const headers=['helpful_count','not_helpful_count','total_responses','submitted_at','feedback_rating','question','answer_intro','short_summary','best_course_of_action','matching_sop_passages','cited_sop_sources'];
+    const csv=[headers.join(','),...(rows.length?rows:[{}]).map(row=>[
+      counts.helpful,counts.not_helpful,counts.total,row.created_at||'',row.rating||'',row.question||'',row.answer||'',row.summary||'',
+      row.best_steps||[],row.matching_passages||[],row.source_refs||[]
+    ].map(csvCell).join(','))].join('\\r\\n');
+    const blob=new Blob(['\\uFEFF'+csv],{type:'text/csv;charset=utf-8'});
+    const link=document.createElement('a');link.href=URL.createObjectURL(blob);
+    link.download='tpd-sop-feedback-'+new Date().toISOString().slice(0,10)+'.csv';
+    document.body.append(link);link.click();link.remove();URL.revokeObjectURL(link.href);
+    status.textContent='Downloaded '+rows.length+' filtered responses. '+counts.helpful+' helpful, '+counts.not_helpful+' not helpful.';
   }catch(err){status.textContent='Could not download feedback: '+err.message}
 };
+
 function askOwnerCode(){return new Promise(resolve=>{const c=prompt('Enter the Admin code to upload or publish a document.');if(!c)throw Error('Owner code is required.');sessionStorage.setItem('tpd_owner_code',c);resolve(c)})}
 async function refreshLibrary(){if(!getCode())return;$('#library').innerHTML='<div class="library-state">Loading the published SOP handbook…</div>';try{const [d,s]=await Promise.all([invoke('sop-reader',{action:'list'}),invoke('sop-reader',{action:'sections'})]);documents=d.documents||[];sections=s.sections||[];const dates=documents.map(doc=>doc.published_at).filter(Boolean).sort();$('#library-freshness').textContent=dates.length?'Published SOPs last updated '+new Date(dates[dates.length-1]).toLocaleDateString('en-GB'):'';renderLibrary($('#section-filter').value)}catch(e){$('#library').innerHTML=`<div class="error">The handbook could not be loaded: ${esc(e.message)} <button id="retry-library" class="retry">Retry</button></div>`;$('#retry-library').onclick=()=>refreshLibrary()}}
 function renderLibrary(filter=''){let root=$('#library');root.innerHTML='';for(const doc of documents){const partSections=sections.filter(s=>s.document_id===doc.id&&s.title.toLowerCase().includes(filter.toLowerCase()));const card=document.createElement('article');card.className='doccard';card.innerHTML=`<span class="docnum">${doc.part.toUpperCase()} · VERSION ${esc(doc.version)}</span><h3>${doc.part==='part1'?'Product, Process & Incident Adjudication':'Interface & Portal Execution'}</h3><p>Effective ${esc(doc.effective_date||'date not listed')} · ${partSections.length} section references</p><button class="pdfopen" data-doc="${doc.id}">Open original PDF ↗</button><div class="topics"></div>`;for(const s of partSections.slice(0,14)){const b=document.createElement('button');b.className='topic';b.textContent=s.title;b.onclick=()=>openPage(doc.id,s.page);card.querySelector('.topics').append(b)}root.append(card)}if(!documents.length)root.innerHTML='<div class="error">No published SOPs yet. An owner can upload and publish Part 1 and Part 2 below.</div>';root.querySelectorAll('.pdfopen').forEach(b=>b.onclick=async()=>{try{const r=await invoke('sop-reader',{action:'page',document_id:b.dataset.doc,page:1});window.open(r.pdf_url,'_blank','noopener')}catch(e){alert(e.message)}})}
@@ -121,7 +129,7 @@ $('#ask-form').onsubmit=async e=>{
       answer.querySelector('[data-send-report]').onclick=async()=>{
         const note=answer.querySelector('.report-box textarea').value.trim();
         if(!note){answer.querySelector('.feedback-status').textContent='Add a short note so the Admin can investigate.';return}
-        try{await invoke('ask-sop',{action:'feedback',rating:'not_helpful',question:q,summary:a.summary||'',answer:a.answer||'',best_steps:a.best_steps||[],feedback_note:note,citations:a.citations||[]});answer.querySelector('.feedback-status').textContent='Report saved for Admin review.';answer.querySelector('.report-box').remove()}catch(err){answer.querySelector('.feedback-status').textContent='Could not save report: '+err.message}
+        try{await invoke('ask-sop',{action:'feedback',rating:'not_helpful',question:q,summary:a.summary||'',answer:a.answer||'',best_steps:a.best_steps||[],feedback_note:note,matching_passages:a.steps||[],citations:a.citations||[]});answer.querySelector('.feedback-status').textContent='Report saved for Admin review.';answer.querySelector('.report-box').remove()}catch(err){answer.querySelector('.feedback-status').textContent='Could not save report: '+err.message}
       };
     };
     const summaryControls=answer.querySelector('.quick-summary .speech-controls');
